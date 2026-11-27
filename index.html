@@ -2,60 +2,180 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Custom Video Player</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AETHER // Cinema & Subtitle Engine</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app">
-    <div class="top-bar">
-      <label class="file-btn">
-        Load Local Video
-        <input type="file" id="fileInput" accept="video/*" hidden />
-      </label>
-      <input
-        type="text"
-        id="urlInput"
-        placeholder="Paste direct .mp4 / .webm URL and press Enter..."
-      />
-    </div>
+  <div class="ambient-backdrop" id="ambientBackdrop"></div>
 
-    <div class="player-container" id="playerContainer">
-      <video
-        id="video"
-        src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
-        preload="metadata"
-      ></video>
+  <div class="app-shell">
+    <!-- Top Glass Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">AETHER</span>
+        <span class="brand-tag">PLAYER v2</span>
+      </div>
 
-      <div class="controls">
-        <input type="range" id="progress" value="0" min="0" max="100" step="0.1" />
+      <div class="source-controls">
+        <label class="pill-btn primary" title="Open Local Video">
+          <span>+ Video</span>
+          <input type="file" id="fileInput" accept="video/*,.mkv" hidden />
+        </label>
 
-        <div class="controls-row">
-          <div class="left-controls">
-            <button id="playPause" title="Play / Pause (Space)">▶</button>
-            <button id="rewind" title="Rewind 10s (J)">↺ 10s</button>
-            <button id="forward" title="Forward 10s (L)">10s ↻</button>
-            <button id="mute" title="Mute (M)">🔊</button>
-            <input type="range" id="volume" min="0" max="1" step="0.05" value="1" />
-            <span id="timeDisplay">00:00 / 00:00</span>
+        <label class="pill-btn accent" title="Load .SRT or .VTT Subtitles">
+          <span>+ Subtitles</span>
+          <input type="file" id="subInput" accept=".srt,.vtt" hidden />
+        </label>
+
+        <div class="url-box">
+          <input
+            type="text"
+            id="urlInput"
+            placeholder="Paste .mp4 / .m3u8 stream URL..."
+          />
+          <button id="loadUrlBtn" title="Load URL">↵</button>
+        </div>
+
+        <button class="pill-btn icon-only" id="togglePlaylistBtn" title="Queue & Playlist">☰</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <div class="stage-column">
+        <!-- Video Viewport -->
+        <div class="cinema-frame" id="playerContainer">
+          <video
+            id="video"
+            crossorigin="anonymous"
+            playsinline
+            src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+          ></video>
+
+          <!-- Custom Subtitle Overlay (Supports Offset & Custom Styling) -->
+          <div class="subtitle-layer" id="subtitleLayer">
+            <span class="subtitle-cue" id="subtitleCue"></span>
           </div>
 
-          <div class="right-controls">
-            <select id="speed" title="Playback Speed">
-              <option value="0.5">0.5x</option>
-              <option value="1" selected>1x</option>
-              <option value="1.25">1.25x</option>
-              <option value="1.5">1.5x</option>
-              <option value="2">2x</option>
-            </select>
-            <button id="pip" title="Picture-in-Picture">⧉</button>
-            <button id="fullscreen" title="Fullscreen (F)">⛶</button>
+          <!-- Center Gesture / Status Toast -->
+          <div class="center-toast" id="centerToast"></div>
+
+          <!-- Double Tap Seek Zones (Mobile) -->
+          <div class="tap-zone left" id="tapLeft"></div>
+          <div class="tap-zone right" id="tapRight"></div>
+
+          <!-- Floating Glass HUD Controls -->
+          <div class="hud-overlay" id="hudOverlay">
+            <div class="hud-top">
+              <div class="now-playing" id="nowPlayingTitle">Big Buck Bunny (Demo)</div>
+              <div class="hud-badges">
+                <span class="badge" id="subStatusBadge">NO SUBS</span>
+                <span class="badge" id="boostBadge">100% VOL</span>
+              </div>
+            </div>
+
+            <div class="hud-bottom">
+              <!-- Timeline Scrubber -->
+              <div class="scrubber-wrap" id="scrubberWrap">
+                <div class="scrubber-track">
+                  <div class="scrubber-buffer" id="scrubberBuffer"></div>
+                  <div class="scrubber-fill" id="scrubberFill"></div>
+                </div>
+                <input type="range" id="progress" value="0" min="0" max="100" step="0.05" />
+              </div>
+
+              <!-- Control Buttons -->
+              <div class="hud-controls-row">
+                <div class="hud-left">
+                  <button class="hud-btn play-btn" id="playPause" title="Play/Pause (Space)">▶</button>
+                  <button class="hud-btn" id="rewind" title="-10s (J)">↺10</button>
+                  <button class="hud-btn" id="forward" title="+10s (L)">10↻</button>
+
+                  <div class="volume-group">
+                    <button class="hud-btn" id="mute" title="Mute (M)">🔊</button>
+                    <input type="range" id="volume" min="0" max="2" step="0.05" value="1" title="Volume & 200% Boost" />
+                  </div>
+
+                  <span class="timecode" id="timeDisplay">00:00 / 00:00</span>
+                </div>
+
+                <div class="hud-right">
+                  <button class="hud-btn" id="subDrawerToggle" title="Subtitle Search & Sync">CC</button>
+                  <select class="hud-select" id="speed" title="Playback Speed">
+                    <option value="0.5">0.5×</option>
+                    <option value="0.75">0.75×</option>
+                    <option value="1" selected>1.0×</option>
+                    <option value="1.25">1.25×</option>
+                    <option value="1.5">1.5×</option>
+                    <option value="2">2.0×</option>
+                  </select>
+                  <button class="hud-btn" id="pip" title="Picture-in-Picture">⧉</button>
+                  <button class="hud-btn" id="fullscreen" title="Fullscreen (F)">⛶</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+
+        <!-- Subtitle Finder & Sync Studio Panel -->
+        <section class="studio-panel" id="subStudio">
+          <div class="studio-header">
+            <h3>Subtitle Finder & Sync Studio</h3>
+            <span class="studio-hint">Auto-detects movie title from filename or URL</span>
+          </div>
+
+          <div class="studio-grid">
+            <!-- Online Subtitle Lookup -->
+            <div class="studio-card">
+              <label class="card-label">1. Find Movie Subtitles Online</label>
+              <div class="search-row">
+                <input type="text" id="movieQueryInput" placeholder="Movie or episode title..." />
+                <button class="pill-btn accent" id="searchSubsBtn">Search Subs</button>
+              </div>
+              <div class="quick-links" id="quickSubLinks">
+                <a id="openSubLink" href="https://www.opensubtitles.org" target="_blank" rel="noopener">OpenSubtitles ↗</a>
+                <a id="subdlLink" href="https://subdl.com" target="_blank" rel="noopener">SubDL ↗</a>
+                <a id="yifySubLink" href="https://yifysubtitles.ch" target="_blank" rel="noopener">YIFY Subs ↗</a>
+              </div>
+              <div class="sub-results" id="subResults"></div>
+            </div>
+
+            <!-- Sync & Appearance Controls -->
+            <div class="studio-card">
+              <label class="card-label">2. Timing Offset & Style</label>
+              <div class="sync-controls">
+                <button class="mini-btn" id="subDelayMinus">-0.5s</button>
+                <span class="sync-readout" id="subDelayReadout">Sync: 0.0s</span>
+                <button class="mini-btn" id="subDelayPlus">+0.5s</button>
+                <button class="mini-btn" id="subDelayReset">Reset</button>
+              </div>
+
+              <div class="style-controls">
+                <label>Size
+                  <input type="range" id="subSizeSlider" min="14" max="36" value="20" />
+                </label>
+                <button class="mini-btn" id="toggleSubBtn">CC: ON</button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
-    </div>
+
+      <!-- Collapsible Playlist Sidebar -->
+      <aside class="playlist-drawer" id="playlistDrawer">
+        <div class="drawer-header">
+          <h3>Queue</h3>
+          <button class="mini-btn" id="addMultipleBtn">+ Add Files</button>
+          <input type="file" id="multiFileInput" accept="video/*" multiple hidden />
+        </div>
+        <ul class="queue-list" id="queueList"></ul>
+      </aside>
+    </main>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <script src="script.js"></script>
 </body>
 </html>
