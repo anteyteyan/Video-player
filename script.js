@@ -20,6 +20,17 @@ const nowPlayingTitle = document.getElementById("nowPlayingTitle");
 const centerToast = document.getElementById("centerToast");
 const boostBadge = document.getElementById("boostBadge");
 
+// Tabs DOM
+const tabBtns = document.querySelectorAll(".tab-btn");
+const tabContents = document.querySelectorAll(".tab-content");
+
+// Internet Archive DOM
+const archiveQueryInput = document.getElementById("archiveQueryInput");
+const archiveSearchBtn = document.getElementById("archiveSearchBtn");
+const genreChips = document.querySelectorAll(".chip");
+const archiveStatus = document.getElementById("archiveStatus");
+const movieGrid = document.getElementById("movieGrid");
+
 // Subtitle DOM
 const subtitleCue = document.getElementById("subtitleCue");
 const subStatusBadge = document.getElementById("subStatusBadge");
@@ -61,6 +72,16 @@ let playlist = [
 ];
 let currentIndex = 0;
 
+// --- Tab Switching ---
+function switchTab(tabId) {
+  tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.tab === tabId));
+  tabContents.forEach((c) => c.classList.toggle("active", c.id === tabId));
+}
+
+tabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+
 // --- Web Audio API 200% Volume Booster ---
 let audioCtx, gainNode;
 function initAudioBoost() {
@@ -72,16 +93,14 @@ function initAudioBoost() {
     gainNode = audioCtx.createGain();
     source.connect(gainNode);
     gainNode.connect(audioCtx.destination);
-  } catch (e) {
-    // Fallback to standard HTML5 volume if CORS blocks WebAudio
-  }
+  } catch (e) {}
 }
 
 function showToast(msg) {
   centerToast.textContent = msg;
   centerToast.classList.add("show");
   clearTimeout(centerToast._t);
-  centerToast._t = setTimeout(() => centerToast.classList.remove("show"), 850);
+  centerToast._t = setTimeout(() => centerToast.classList.remove("show"), 950);
 }
 
 function formatTime(sec) {
@@ -131,6 +150,133 @@ function loadSource(src, title) {
   }
   renderQueue();
 }
+
+// --- Internet Archive Movie Search & Stream ---
+async function searchArchiveMovies(queryOrCollection, isRawQuery = false) {
+  archiveStatus.textContent = "Searching Internet Archive movies...";
+  movieGrid.innerHTML = "";
+
+  const q = isRawQuery
+    ? `mediatype:(movies) AND (${queryOrCollection})`
+    : `mediatype:(movies) AND ${queryOrCollection}`;
+
+  const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(
+    q
+  )}&fl[]=identifier&fl[]=title&fl[]=year&fl[]=downloads&sort[]=downloads+desc&rows=24&page=1&output=json`;
+
+  try {
+    const res = await fetch(apiUrl);
+    const data = await res.json();
+    const docs = data?.response?.docs || [];
+
+    if (docs.length === 0) {
+      archiveStatus.textContent = "No movies found. Try another title or category.";
+      return;
+    }
+
+    archiveStatus.textContent = `Showing ${docs.length} free public domain titles — tap any poster to play`;
+
+    docs.forEach((doc) => {
+      const card = document.createElement("div");
+      card.className = "movie-card";
+      const posterUrl = `https://archive.org/services/img/${doc.identifier}`;
+      const title = Array.isArray(doc.title) ? doc.title[0] : doc.title || doc.identifier;
+      const year = doc.year || "Classic";
+
+      card.innerHTML = `
+        <img class="movie-poster" src="${posterUrl}" alt="${title}" loading="lazy" />
+        <div class="movie-info">
+          <div class="movie-title">${title}</div>
+          <div class="movie-meta">
+            <span>${year}</span>
+            <span>▶ Play</span>
+          </div>
+        </div>
+      `;
+
+      card.addEventListener("click", () => playArchiveItem(doc.identifier, title));
+      movieGrid.appendChild(card);
+    });
+  } catch (err) {
+    archiveStatus.textContent = "Could not reach Internet Archive. Check your connection and try again.";
+  }
+}
+
+async function playArchiveItem(identifier, title) {
+  showToast("Fetching stream...");
+  archiveStatus.textContent = `Loading playable video stream for "${title}"...`;
+
+  try {
+    const metaRes = await fetch(`https://archive.org/metadata/${identifier}`);
+    const meta = await metaRes.json();
+    const files = meta?.files || [];
+
+    // Find best MP4 file (prefer h.264 / standard .mp4)
+    const mp4Files = files.filter(
+      (f) =>
+        f.name &&
+        f.name.toLowerCase().endsWith(".mp4") &&
+        !f.name.toLowerCase().includes("_512kb")
+    );
+    const fallbackMp4 = files.find((f) => f.name && f.name.toLowerCase().endsWith(".mp4"));
+    const chosen = mp4Files[0] || fallbackMp4;
+
+    if (!chosen) {
+      archiveStatus.textContent = `No browser-playable MP4 found for "${title}". Try another title.`;
+      showToast("No MP4 stream available");
+      return;
+    }
+
+    const streamUrl = `https://archive.org/download/${identifier}/${encodeURIComponent(chosen.name)}`;
+
+    // Also check if Archive item already bundles an .srt or .vtt subtitle!
+    const subFile = files.find(
+      (f) => f.name && (f.name.toLowerCase().endsWith(".vtt") || f.name.toLowerCase().endsWith(".srt"))
+    );
+    if (subFile) {
+      try {
+        const subRes = await fetch(`https://archive.org/download/${identifier}/${encodeURIComponent(subFile.name)}`);
+        const subText = await subRes.text();
+        cues = parseSubtitles(subText);
+        if (cues.length > 0) {
+          subsEnabled = true;
+          subStatusBadge.textContent = `CC (${cues.length})`;
+          subStatusBadge.classList.add("active");
+          toggleSubBtn.textContent = "CC: ON";
+        }
+      } catch (e) {}
+    }
+
+    const item = { title, src: streamUrl };
+    playlist.unshift(item);
+    currentIndex = 0;
+    loadSource(item.src, item.title);
+    archiveStatus.textContent = `Now playing: ${title}`;
+    playerContainer.scrollIntoView({ behavior: "smooth" });
+  } catch (err) {
+    archiveStatus.textContent = "Failed to load movie stream from Internet Archive.";
+  }
+}
+
+archiveSearchBtn.addEventListener("click", () => {
+  const q = archiveQueryInput.value.trim();
+  if (!q) return;
+  genreChips.forEach((c) => c.classList.remove("active"));
+  searchArchiveMovies(q, true);
+});
+
+archiveQueryInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") archiveSearchBtn.click();
+});
+
+genreChips.forEach((chip) => {
+  chip.addEventListener("click", () => {
+    genreChips.forEach((c) => c.classList.remove("active"));
+    chip.classList.add("active");
+    archiveQueryInput.value = "";
+    searchArchiveMovies(chip.dataset.query, false);
+  });
+});
 
 // --- Playlist Management ---
 function renderQueue() {
@@ -230,7 +376,6 @@ video.addEventListener("timeupdate", () => {
     timeDisplay.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
   }
 
-  // Render active subtitle cue
   if (!subsEnabled || cues.length === 0) {
     subtitleCue.textContent = "";
     return;
@@ -430,6 +575,7 @@ toggleSubBtn.addEventListener("click", () => {
   toggleSubBtn.textContent = subsEnabled ? "CC: ON" : "CC: OFF";
 });
 document.getElementById("subDrawerToggle").addEventListener("click", () => {
+  switchTab("subtitleTab");
   document.getElementById("subStudio").scrollIntoView({ behavior: "smooth" });
 });
 
@@ -453,3 +599,4 @@ document.addEventListener("keydown", (e) => {
 // Init
 updateSubtitleSearchLinks(playlist[0].title);
 renderQueue();
+searchArchiveMovies("collection:feature_films", false);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AETHER // Cinema & Subtitle Engine</title>
+  <title>AETHER // Cinema, Archive & Subtitle Engine</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -15,7 +15,7 @@
       <div class="brand">
         <span class="brand-dot"></span>
         <span class="brand-name">AETHER</span>
-        <span class="brand-tag">PLAYER v2</span>
+        <span class="brand-tag">PLAYER v3</span>
       </div>
 
       <div class="source-controls">
@@ -54,7 +54,7 @@
             src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
           ></video>
 
-          <!-- Custom Subtitle Overlay (Supports Offset & Custom Styling) -->
+          <!-- Custom Subtitle Overlay -->
           <div class="subtitle-layer" id="subtitleLayer">
             <span class="subtitle-cue" id="subtitleCue"></span>
           </div>
@@ -102,7 +102,7 @@
                 </div>
 
                 <div class="hud-right">
-                  <button class="hud-btn" id="subDrawerToggle" title="Subtitle Search & Sync">CC</button>
+                  <button class="hud-btn" id="subDrawerToggle" title="Studio Tabs">CC</button>
                   <select class="hud-select" id="speed" title="Playback Speed">
                     <option value="0.5">0.5×</option>
                     <option value="0.75">0.75×</option>
@@ -119,44 +119,69 @@
           </div>
         </div>
 
-        <!-- Subtitle Finder & Sync Studio Panel -->
+        <!-- Tabbed Studio Panel: Internet Archive Movies & Subtitles -->
         <section class="studio-panel" id="subStudio">
-          <div class="studio-header">
-            <h3>Subtitle Finder & Sync Studio</h3>
-            <span class="studio-hint">Auto-detects movie title from filename or URL</span>
+          <div class="studio-tabs">
+            <button class="tab-btn active" data-tab="archiveTab">🎬 Free Movies (Archive.org)</button>
+            <button class="tab-btn" data-tab="subtitleTab">💬 Subtitles & Sync</button>
           </div>
 
-          <div class="studio-grid">
-            <!-- Online Subtitle Lookup -->
-            <div class="studio-card">
-              <label class="card-label">1. Find Movie Subtitles Online</label>
+          <!-- TAB 1: Internet Archive Public Domain Movie Search -->
+          <div class="tab-content active" id="archiveTab">
+            <div class="archive-toolbar">
               <div class="search-row">
-                <input type="text" id="movieQueryInput" placeholder="Movie or episode title..." />
-                <button class="pill-btn accent" id="searchSubsBtn">Search Subs</button>
+                <input
+                  type="text"
+                  id="archiveQueryInput"
+                  placeholder="Search free movies (e.g., Night of the Living Dead, Chaplin, Sci-Fi, Noir)..."
+                />
+                <button class="pill-btn primary" id="archiveSearchBtn">Search Movies</button>
               </div>
-              <div class="quick-links" id="quickSubLinks">
-                <a id="openSubLink" href="https://www.opensubtitles.org" target="_blank" rel="noopener">OpenSubtitles ↗</a>
-                <a id="subdlLink" href="https://subdl.com" target="_blank" rel="noopener">SubDL ↗</a>
-                <a id="yifySubLink" href="https://yifysubtitles.ch" target="_blank" rel="noopener">YIFY Subs ↗</a>
+              <div class="genre-chips" id="genreChips">
+                <button class="chip active" data-query="collection:feature_films">Popular Classics</button>
+                <button class="chip" data-query="collection:SciFi_Horror">Sci-Fi & Horror</button>
+                <button class="chip" data-query="collection:Film_Noir">Film Noir</button>
+                <button class="chip" data-query="collection:comedy_films">Comedy</button>
+                <button class="chip" data-query="collection:animationandcartoons">Animation</button>
               </div>
-              <div class="sub-results" id="subResults"></div>
             </div>
 
-            <!-- Sync & Appearance Controls -->
-            <div class="studio-card">
-              <label class="card-label">2. Timing Offset & Style</label>
-              <div class="sync-controls">
-                <button class="mini-btn" id="subDelayMinus">-0.5s</button>
-                <span class="sync-readout" id="subDelayReadout">Sync: 0.0s</span>
-                <button class="mini-btn" id="subDelayPlus">+0.5s</button>
-                <button class="mini-btn" id="subDelayReset">Reset</button>
+            <div class="archive-status" id="archiveStatus">Loading public domain classics...</div>
+            <div class="movie-grid" id="movieGrid"></div>
+          </div>
+
+          <!-- TAB 2: Subtitle Finder & Sync Studio -->
+          <div class="tab-content" id="subtitleTab">
+            <div class="studio-grid">
+              <div class="studio-card">
+                <label class="card-label">1. Find Movie Subtitles Online</label>
+                <div class="search-row">
+                  <input type="text" id="movieQueryInput" placeholder="Movie or episode title..." />
+                  <button class="pill-btn accent" id="searchSubsBtn">Search Subs</button>
+                </div>
+                <div class="quick-links" id="quickSubLinks">
+                  <a id="openSubLink" href="https://www.opensubtitles.org" target="_blank" rel="noopener">OpenSubtitles ↗</a>
+                  <a id="subdlLink" href="https://subdl.com" target="_blank" rel="noopener">SubDL ↗</a>
+                  <a id="yifySubLink" href="https://yifysubtitles.ch" target="_blank" rel="noopener">YIFY Subs ↗</a>
+                </div>
+                <div class="sub-results" id="subResults"></div>
               </div>
 
-              <div class="style-controls">
-                <label>Size
-                  <input type="range" id="subSizeSlider" min="14" max="36" value="20" />
-                </label>
-                <button class="mini-btn" id="toggleSubBtn">CC: ON</button>
+              <div class="studio-card">
+                <label class="card-label">2. Timing Offset & Style</label>
+                <div class="sync-controls">
+                  <button class="mini-btn" id="subDelayMinus">-0.5s</button>
+                  <span class="sync-readout" id="subDelayReadout">Sync: 0.0s</span>
+                  <button class="mini-btn" id="subDelayPlus">+0.5s</button>
+                  <button class="mini-btn" id="subDelayReset">Reset</button>
+                </div>
+
+                <div class="style-controls">
+                  <label>Size
+                    <input type="range" id="subSizeSlider" min="14" max="36" value="20" />
+                  </label>
+                  <button class="mini-btn" id="toggleSubBtn">CC: ON</button>
+                </div>
               </div>
             </div>
           </div>
